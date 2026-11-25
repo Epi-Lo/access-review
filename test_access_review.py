@@ -125,6 +125,39 @@ class LoadTest(unittest.TestCase):
         finally:
             os.remove(f.name)
 
+    def test_excel_changed_date_tell_which_line(self):
+        # open in excel then save, leave_date become 30/09/2026, before this = traceback
+        here = os.path.dirname(os.path.abspath(__file__))
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as f:
+            f.write("employee_id,name,leave_date\nE1003,x,2026-06-30\nE1004,x,30/09/2026\n")
+        try:
+            result = subprocess.run(
+                [sys.executable, "access_review.py", "sample/users.csv", f.name, "2026-11-18"],
+                cwd=here, capture_output=True, text=True,
+            )
+        finally:
+            os.remove(f.name)
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertIn("line 3", result.stdout)
+        self.assertIn("30/09/2026", result.stdout)
+
+    def test_excel_changed_last_login_also_tell(self):
+        # system side export also can go through excel
+        here = os.path.dirname(os.path.abspath(__file__))
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as f:
+            f.write("user_id,name,status,last_login\nE1001,x,active,12/10/2026\n")
+        try:
+            result = subprocess.run(
+                [sys.executable, "access_review.py", f.name, "sample/leavers.csv", "2026-11-18"],
+                cwd=here, capture_output=True, text=True,
+            )
+        finally:
+            os.remove(f.name)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertIn("line 2", result.stdout)
+        self.assertIn("12/10/2026", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

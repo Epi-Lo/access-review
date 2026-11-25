@@ -10,7 +10,7 @@ USER_COLS = ["user_id", "name", "status", "last_login"]
 LEAVER_COLS = ["employee_id", "name", "leave_date"]
 
 
-def load(path, need):
+def load(path, need, date_col=None):
     # excel csv got BOM in front, utf-8-sig eat it
     with open(path, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
@@ -19,7 +19,19 @@ def load(path, need):
         if missing:
             print(f"{path} missing column: {', '.join(missing)}")
             sys.exit(1)
-        return list(reader)
+        rows = []
+        for row in reader:
+            value = (row[date_col] or "").strip() if date_col else ""
+            # excel change 2026-09-30 to 30/09/2026 after save. don't guess day or month, stop and say where
+            if value != "":
+                try:
+                    date.fromisoformat(value)
+                except ValueError:
+                    print(f"{path} line {reader.line_num}: {date_col} \"{value}\" is not yyyy-mm-dd, "
+                          "maybe excel changed it")
+                    sys.exit(1)
+            rows.append(row)
+        return rows
 
 
 def clean_id(s):
@@ -121,8 +133,8 @@ def main():
                         help=f"no login for this many days = dormant, default {DORMANT_DAYS}")
     args = parser.parse_args()
 
-    users = load(args.users, USER_COLS)
-    leavers = load(args.leavers, LEAVER_COLS)
+    users = load(args.users, USER_COLS, "last_login")
+    leavers = load(args.leavers, LEAVER_COLS, "leave_date")
     as_of = date.fromisoformat(args.as_of) if args.as_of else date.today()
 
     active_count, found = find_leavers(users, leavers)

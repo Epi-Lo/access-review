@@ -30,7 +30,7 @@ E1006 shows up as a leaver and as an admin. That is the worst kind, a leaver who
 
 ## csv format
 
-`users.csv`: `user_id,name,status,last_login` (status is `active` or `disabled`), plus optional `role`
+`users.csv`: `user_id,name,status,last_login` (status is `active` or `disabled`), plus optional `role`. `admin`, `superuser`, `administrator` and `Domain Admins` all count as admin, big or small letter no difference
 
 `leavers.csv`: `employee_id,name,leave_date`
 
@@ -39,10 +39,6 @@ If a column is missing it stops and tells you which one. Active account with emp
 Dates must be `yyyy-mm-dd`. If you opened the csv in Excel and saved it, Excel may change them to `30/09/2026`. Then it stops and tells you the file and line, it won't guess which part is the day and which is the month. Set the column back to `yyyy-mm-dd` and save again.
 
 Sample files are in `sample/`, all fake people.
-
-## not done yet
-
-- admin check only looks for role `admin`, other names like `superuser` not yet
 
 Python 3, no extra package needed.
 

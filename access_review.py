@@ -9,6 +9,9 @@ DORMANT_DAYS = 90
 USER_COLS = ["user_id", "name", "status", "last_login"]
 LEAVER_COLS = ["employee_id", "name", "leave_date"]
 
+# role names that mean full rights, small letter
+ADMIN_ROLES = {"admin", "superuser", "administrator", "domain admins"}
+
 
 def load(path, need, date_col=None):
     # excel csv got BOM in front, utf-8-sig eat it
@@ -112,8 +115,7 @@ def find_admins(users):
     for user in users:
         if not is_active(user):
             continue
-        # TODO: only "admin" for now, real systems also got "superuser", "domain admin" etc
-        if (user.get("role") or "").strip().lower() == "admin":
+        if (user.get("role") or "").strip().lower() in ADMIN_ROLES:
             admins.append(user)
     return admins
 

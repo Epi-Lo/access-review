@@ -94,6 +94,15 @@ class FindAdminsTest(unittest.TestCase):
         users = [dict(user("E1003", status="disabled"), role="admin")]
         self.assertEqual(find_admins(users), [])
 
+    def test_superuser_also_count_as_admin(self):
+        users = [dict(user("E1007"), role="superuser")]
+        self.assertEqual([u["user_id"] for u in find_admins(users)], ["E1007"])
+
+    def test_ad_and_windows_admin_names_also_listed(self):
+        # AD export write the group name, big letter and plural
+        users = [dict(user("E1008"), role="Domain Admins"), dict(user("E1009"), role="Administrator")]
+        self.assertEqual([u["user_id"] for u in find_admins(users)], ["E1008", "E1009"])
+
 
 class CommandLineTest(unittest.TestCase):
     def test_days_option_changes_the_dormant_rule(self):

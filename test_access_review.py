@@ -1,3 +1,4 @@
+import csv
 import os
 import subprocess
 import sys
@@ -122,6 +123,25 @@ class CommandLineTest(unittest.TestCase):
         )
         e1004 = [line for line in result.stdout.splitlines() if "E1004" in line][0]
         self.assertIn("login after leaving", e1004)
+
+    def test_out_csv_one_row_per_finding(self):
+        # workpaper need the list as a file, copy from the screen easy to miss one
+        here = os.path.dirname(os.path.abspath(__file__))
+        out = os.path.join(tempfile.mkdtemp(), "findings.csv")
+        result = subprocess.run(
+            [sys.executable, "access_review.py", "sample/users.csv", "sample/leavers.csv", "2026-11-18", "--out", out],
+            cwd=here, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        with open(out, newline="", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        os.remove(out)
+        found = sorted((r["finding"], r["user_id"]) for r in rows)
+        # E1006 is leaver and admin, so 2 rows
+        self.assertEqual(found, [("admin", "E1002"), ("admin", "E1006"), ("dormant", "E1009"),
+                                 ("leaver", "E1004"), ("leaver", "E1006")])
+        e1004 = [r for r in rows if r["user_id"] == "E1004"][0]
+        self.assertIn("login after leaving", e1004["detail"])
 
 
 class LoadTest(unittest.TestCase):

@@ -133,6 +133,7 @@ def main():
     parser.add_argument("as_of", nargs="?", help="yyyy-mm-dd, default today")
     parser.add_argument("--days", type=int, default=DORMANT_DAYS,
                         help=f"no login for this many days = dormant, default {DORMANT_DAYS}")
+    parser.add_argument("--out", help="also save the findings to this csv, for the workpaper")
     args = parser.parse_args()
 
     users = load(args.users, USER_COLS, "last_login")
@@ -140,6 +141,8 @@ def main():
     as_of = date.fromisoformat(args.as_of) if args.as_of else date.today()
 
     active_count, found = find_leavers(users, leavers)
+    # same findings as the screen, one row each, for --out
+    out_rows = []
 
     print(f"checked {active_count} active accounts against {len(leavers)} leavers")
 
@@ -149,9 +152,12 @@ def main():
         print(f"{len(found)} leaver(s) still active:")
         for user, leaver in found:
             line = f"  {user['user_id']}  {user['name']}  left {leaver['leave_date']}  last login {show_login(user)}"
+            detail = f"left {leaver['leave_date']}"
             if login_after_leave(user, leaver):
                 line += "  <- login after leaving"
+                detail += ", login after leaving"
             print(line)
+            out_rows.append(["leaver", user["user_id"], user["name"], show_login(user), detail])
 
     no_id = find_no_id(users)
     if no_id:
@@ -159,6 +165,7 @@ def main():
         print(f"{len(no_id)} active account(s) with no user_id, check by hand:")
         for user in no_id:
             print(f"  {user['name']}  last login {show_login(user)}")
+            out_rows.append(["no user_id", "", user["name"], show_login(user), "check by hand"])
 
     skip_ids = {clean_id(user["user_id"]) for user, _ in found}
     dormant = find_dormant(users, as_of, skip_ids, args.days)
@@ -167,6 +174,8 @@ def main():
     print(f"as of {as_of}, {len(dormant)} account(s) no login for {args.days}+ days:")
     for user in dormant:
         print(f"  {user['user_id']}  {user['name']}  last login {show_login(user)}")
+        out_rows.append(["dormant", user["user_id"], user["name"], show_login(user),
+                         f"no login for {args.days}+ days as of {as_of}"])
 
     # role column is optional, old user list without it still can run
     if users and "role" in users[0]:
@@ -175,6 +184,15 @@ def main():
         print(f"{len(admins)} active admin account(s), each one should have an approval:")
         for user in admins:
             print(f"  {user['user_id']}  {user['name']}  last login {show_login(user)}")
+            out_rows.append(["admin", user["user_id"], user["name"], show_login(user), "check the approval"])
+
+    if args.out:
+        with open(args.out, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["finding", "user_id", "name", "last_login", "detail"])
+            writer.writerows(out_rows)
+        print()
+        print(f"saved {len(out_rows)} finding(s) to {args.out}")
 
 
 if __name__ == "__main__":

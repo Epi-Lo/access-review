@@ -6,6 +6,8 @@ This is the most common finding in an ITGC access review, so start from this one
 
 It also lists active accounts with no login for 90+ days, as of the date you give (default today), and active admin accounts if the user list has a `role` column. If your policy uses another number, pass `--days`, e.g. `--days 60`.
 
+Need the list as a file for the workpaper, add `--out findings.csv`. Same findings as the screen, one row each, so can filter or put a sign-off column beside.
+
 ```sh
 python access_review.py sample/users.csv sample/leavers.csv 2026-11-18
 ```

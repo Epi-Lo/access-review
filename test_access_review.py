@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from datetime import date
 
-from access_review import LEAVER_COLS, find_admins, find_dormant, find_leavers, find_no_id, load, login_after_leave
+from access_review import LEAVER_COLS, find_admins, find_dormant, find_duplicates, find_leavers, find_no_id, load, login_after_leave
 
 
 def user(uid, status="active", last_login="2026-11-01"):
@@ -105,6 +105,24 @@ class FindAdminsTest(unittest.TestCase):
         self.assertEqual([u["user_id"] for u in find_admins(users)], ["E1008", "E1009"])
 
 
+class FindDuplicatesTest(unittest.TestCase):
+    def test_two_active_accounts_same_id(self):
+        # person changed team and got a second login, old one still active
+        users = [
+            user("E1001"),
+            user(" e1001"),
+            user("E1002"),
+            user("E1002", status="disabled"),
+        ]
+        dups = find_duplicates(users)
+        self.assertEqual(list(dups.keys()), ["E1001"])
+        self.assertEqual(len(dups["E1001"]), 2)
+
+    def test_blank_ids_not_counted_as_duplicate(self):
+        # blank ids already listed under no user_id, two blanks not same person
+        self.assertEqual(find_duplicates([user(""), user(" ")]), {})
+
+
 class CommandLineTest(unittest.TestCase):
     def test_days_option_changes_the_dormant_rule(self):
         here = os.path.dirname(os.path.abspath(__file__))
@@ -142,6 +160,33 @@ class CommandLineTest(unittest.TestCase):
                                  ("leaver", "E1004"), ("leaver", "E1006")])
         e1004 = [r for r in rows if r["user_id"] == "E1004"][0]
         self.assertIn("login after leaving", e1004["detail"])
+
+    def test_duplicate_user_id_in_report_and_out_csv(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        tmp_dir = tempfile.mkdtemp()
+        users_csv = os.path.join(tmp_dir, "users.csv")
+        out_csv = os.path.join(tmp_dir, "findings.csv")
+        with open(users_csv, "w", encoding="utf-8") as f:
+            f.write("user_id,name,status,last_login\n")
+            f.write("E1001,Wong Ka Ming,active,2026-11-02\n")
+            f.write("e1001,Wong Ka Ming (old),active,2026-10-15\n")
+        try:
+            result = subprocess.run(
+                [sys.executable, "access_review.py", users_csv, "sample/leavers.csv", "2026-11-18", "--out", out_csv],
+                cwd=here, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("duplicate active user_id", result.stdout)
+            with open(out_csv, newline="", encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+        finally:
+            for p in (users_csv, out_csv):
+                if os.path.exists(p):
+                    os.remove(p)
+            os.rmdir(tmp_dir)
+        dup_rows = [r for r in rows if r["finding"] == "duplicate"]
+        self.assertEqual(len(dup_rows), 2)
+        self.assertIn("2 active accounts", dup_rows[0]["detail"])
 
 
 class LoadTest(unittest.TestCase):

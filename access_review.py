@@ -86,6 +86,19 @@ def find_no_id(users):
     return no_id
 
 
+def find_duplicates(users):
+    # two active rows with the same id usually mean old account not closed after transfer
+    by_id = {}
+    for user in users:
+        if not is_active(user):
+            continue
+        uid = clean_id(user["user_id"])
+        if uid == "":
+            continue
+        by_id.setdefault(uid, []).append(user)
+    return {uid: rows for uid, rows in by_id.items() if len(rows) > 1}
+
+
 def find_dormant(users, as_of, skip_ids, days=DORMANT_DAYS):
     cutoff = as_of - timedelta(days=days)
     dormant = []
@@ -166,6 +179,16 @@ def main():
         for user in no_id:
             print(f"  {user['name']}  last login {show_login(user)}")
             out_rows.append(["no user_id", "", user["name"], show_login(user), "check by hand"])
+
+    duplicates = find_duplicates(users)
+    if duplicates:
+        print()
+        print(f"{len(duplicates)} duplicate active user_id(s), check why got more than one account:")
+        for uid, rows in duplicates.items():
+            for user in rows:
+                print(f"  {user['user_id']}  {user['name']}  last login {show_login(user)}")
+                out_rows.append(["duplicate", user["user_id"], user["name"], show_login(user),
+                                 f"{len(rows)} active accounts for {uid}"])
 
     skip_ids = {clean_id(user["user_id"]) for user, _ in found}
     dormant = find_dormant(users, as_of, skip_ids, args.days)

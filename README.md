@@ -36,7 +36,7 @@ E1006 shows up as a leaver and as an admin. That is the worst kind, a leaver who
 
 `leavers.csv`: `employee_id,name,leave_date`
 
-If a column is missing it stops and tells you which one. Active account with empty `last_login` is listed as `never`. Active account with empty `user_id` cannot be matched, so it is listed for checking by hand.
+If a column is missing it stops and tells you which one. Active account with empty `user_id` cannot be matched, so it is listed for checking by hand. Same `user_id` showing up on more than one active row also gets flagged as a duplicate. Active account with empty `last_login` is listed as `never`.
 
 Dates must be `yyyy-mm-dd`. If you opened the csv in Excel and saved it, Excel may change them to `30/09/2026`. Then it stops and tells you the file and line, it won't guess which part is the day and which is the month. Set the column back to `yyyy-mm-dd` and save again.
 

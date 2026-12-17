@@ -47,7 +47,15 @@ def is_active(user):
     return (user["status"] or "").strip().lower() == "active"
 
 
-def find_leavers(users, leavers):
+def left_by(leaver, as_of):
+    # hr list sometimes got notice-period staff leaving next month, skip if after as_of
+    leave_date = (leaver["leave_date"] or "").strip()
+    if as_of is None or leave_date == "":
+        return True
+    return date.fromisoformat(leave_date) <= as_of
+
+
+def find_leavers(users, leavers, as_of=None):
     active_count = 0
     found = []
 
@@ -62,7 +70,7 @@ def find_leavers(users, leavers):
             continue
 
         for leaver in leavers:
-            if uid == clean_id(leaver["employee_id"]):
+            if uid == clean_id(leaver["employee_id"]) and left_by(leaver, as_of):
                 found.append((user, leaver))
 
     return active_count, found
@@ -153,7 +161,7 @@ def main():
     leavers = load(args.leavers, LEAVER_COLS, "leave_date")
     as_of = date.fromisoformat(args.as_of) if args.as_of else date.today()
 
-    active_count, found = find_leavers(users, leavers)
+    active_count, found = find_leavers(users, leavers, as_of)
     # same findings as the screen, one row each, for --out
     out_rows = []
 

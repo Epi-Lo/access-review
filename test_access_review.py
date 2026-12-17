@@ -13,8 +13,8 @@ def user(uid, status="active", last_login="2026-11-01"):
     return {"user_id": uid, "name": "x", "status": status, "last_login": last_login}
 
 
-def leaver(eid):
-    return {"employee_id": eid, "name": "x", "leave_date": "2026-09-30"}
+def leaver(eid, leave_date="2026-09-30"):
+    return {"employee_id": eid, "name": "x", "leave_date": leave_date}
 
 
 class FindLeaversTest(unittest.TestCase):
@@ -43,6 +43,21 @@ class FindLeaversTest(unittest.TestCase):
         _, found = find_leavers([user("")], [leaver("")])
         self.assertEqual(found, [])
         self.assertEqual(len(find_no_id([user("")])), 1)
+
+    def test_leaver_after_as_of_not_flagged(self):
+        # hr export sometimes got staff leaving next month, not a leaver yet as of aug end
+        users = [user("E1004"), user("E1006")]
+        leavers = [leaver("E1004", "2026-09-30"), leaver("E1006", "2026-07-31")]
+        _, found = find_leavers(users, leavers, date(2026, 8, 31))
+        self.assertEqual([u["user_id"] for u, _ in found], ["E1006"])
+        # leaving on as_of itself still count
+        _, on_day = find_leavers(users, leavers, date(2026, 9, 30))
+        self.assertEqual([u["user_id"] for u, _ in on_day], ["E1004", "E1006"])
+
+    def test_blank_leave_date_with_as_of_still_flagged(self):
+        # hr sometimes leave the date empty, cannot skip just because as_of is set
+        _, found = find_leavers([user("E1004")], [leaver("E1004", "")], date(2026, 8, 31))
+        self.assertEqual(len(found), 1)
 
 
 class LoginAfterLeaveTest(unittest.TestCase):
@@ -187,6 +202,27 @@ class CommandLineTest(unittest.TestCase):
         dup_rows = [r for r in rows if r["finding"] == "duplicate"]
         self.assertEqual(len(dup_rows), 2)
         self.assertIn("2 active accounts", dup_rows[0]["detail"])
+
+    def test_as_of_skips_leaver_after_review_date(self):
+        # sample E1004 left 2026-09-30, so an aug-end review shouldn't flag them yet
+        here = os.path.dirname(os.path.abspath(__file__))
+        tmp_dir = tempfile.mkdtemp()
+        out_csv = os.path.join(tmp_dir, "findings.csv")
+        try:
+            result = subprocess.run(
+                [sys.executable, "access_review.py", "sample/users.csv", "sample/leavers.csv", "2026-08-31", "--out", out_csv],
+                cwd=here, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("1 leaver(s) still active:", result.stdout)
+            with open(out_csv, newline="", encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+        finally:
+            if os.path.exists(out_csv):
+                os.remove(out_csv)
+            os.rmdir(tmp_dir)
+        leaver_ids = [r["user_id"] for r in rows if r["finding"] == "leaver"]
+        self.assertEqual(leaver_ids, ["E1006"])
 
 
 class LoadTest(unittest.TestCase):

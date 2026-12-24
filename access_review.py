@@ -15,7 +15,12 @@ ADMIN_ROLES = {"admin", "superuser", "administrator", "domain admins"}
 
 def load(path, need, date_col=None):
     # excel csv got BOM in front, utf-8-sig eat it
-    with open(path, newline="", encoding="utf-8-sig") as f:
+    try:
+        f = open(path, newline="", encoding="utf-8-sig")
+    except OSError:
+        print(f"cannot open {path}, check the file path")
+        sys.exit(1)
+    with f:
         reader = csv.DictReader(f)
         # wrong header before = KeyError traceback, better tell which column
         missing = [c for c in need if c not in (reader.fieldnames or [])]
@@ -157,9 +162,17 @@ def main():
     parser.add_argument("--out", help="also save the findings to this csv, for the workpaper")
     args = parser.parse_args()
 
+    if args.as_of:
+        try:
+            as_of = date.fromisoformat(args.as_of.strip())
+        except ValueError:
+            print(f'as_of "{args.as_of}" is not yyyy-mm-dd')
+            sys.exit(1)
+    else:
+        as_of = date.today()
+
     users = load(args.users, USER_COLS, "last_login")
     leavers = load(args.leavers, LEAVER_COLS, "leave_date")
-    as_of = date.fromisoformat(args.as_of) if args.as_of else date.today()
 
     active_count, found = find_leavers(users, leavers, as_of)
     # same findings as the screen, one row each, for --out

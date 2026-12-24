@@ -224,8 +224,30 @@ class CommandLineTest(unittest.TestCase):
         leaver_ids = [r["user_id"] for r in rows if r["finding"] == "leaver"]
         self.assertEqual(leaver_ids, ["E1006"])
 
+    def test_bad_as_of_date_tell_format(self):
+        # typed 30/09/2026 by habit, before this just dump a traceback
+        here = os.path.dirname(os.path.abspath(__file__))
+        result = subprocess.run(
+            [sys.executable, "access_review.py", "sample/users.csv", "sample/leavers.csv", "30/09/2026"],
+            cwd=here, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertIn("yyyy-mm-dd", result.stdout)
+
 
 class LoadTest(unittest.TestCase):
+    def test_wrong_file_path_no_traceback(self):
+        # typo in csv path also used to dump traceback, just say cannot open
+        here = os.path.dirname(os.path.abspath(__file__))
+        result = subprocess.run(
+            [sys.executable, "access_review.py", "no_such_users.csv", "sample/leavers.csv", "2026-11-18"],
+            cwd=here, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertIn("no_such_users.csv", result.stdout)
+
     def test_missing_column_exit(self):
         with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as f:
             f.write("staff_id,name,leave_date\nE1004,x,2026-09-30\n")

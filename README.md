@@ -32,7 +32,7 @@ E1006 shows up as a leaver and as an admin. That is the worst kind, a leaver who
 
 ## csv format
 
-`users.csv`: `user_id,name,status,last_login` (status is `active` or `disabled`), plus optional `role`. `admin`, `superuser`, `administrator` and `Domain Admins` all count as admin, big or small letter no difference
+`users.csv`: `user_id,name,status,last_login` (status is `active` or `disabled`), plus optional `role`. `admin`, `superuser`, `administrator` and `Domain Admins` all count as admin, big or small letter no difference. If a cell got more than one role separated by `,` or `;` (like `Users; Domain Admins`), it splits them first
 
 `leavers.csv`: `employee_id,name,leave_date`
 

@@ -141,7 +141,10 @@ def find_admins(users):
     for user in users:
         if not is_active(user):
             continue
-        if (user.get("role") or "").strip().lower() in ADMIN_ROLES:
+        # AD and ERP export often put a few groups in one cell, separated by , or ;
+        raw = (user.get("role") or "").replace(";", ",")
+        roles = [r.strip().lower() for r in raw.split(",")]
+        if any(r in ADMIN_ROLES for r in roles):
             admins.append(user)
     return admins
 

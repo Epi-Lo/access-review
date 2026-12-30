@@ -119,6 +119,15 @@ class FindAdminsTest(unittest.TestCase):
         users = [dict(user("E1008"), role="Domain Admins"), dict(user("E1009"), role="Administrator")]
         self.assertEqual([u["user_id"] for u in find_admins(users)], ["E1008", "E1009"])
 
+    def test_multiple_roles_in_one_cell(self):
+        # one cell got more than one group, and admin_viewer should not count
+        users = [
+            dict(user("E1010"), role="finance, admin"),
+            dict(user("E1011"), role="Users; Domain Admins"),
+            dict(user("E1012"), role="finance, admin_viewer"),
+        ]
+        self.assertEqual([u["user_id"] for u in find_admins(users)], ["E1010", "E1011"])
+
 
 class FindDuplicatesTest(unittest.TestCase):
     def test_two_active_accounts_same_id(self):
